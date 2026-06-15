@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Aleevia — Documentação do Banco de Dados</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+  html { scroll-behavior: smooth; }
+  [v-cloak] { display: none; }
+  .prose-tight p { margin: 0.35rem 0; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+  .dark ::-webkit-scrollbar-thumb { background: #334155; }
+</style>
+<script>
+  tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Inter','system-ui','sans-serif'] } } } };
+</script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+<div id="app" v-cloak>
+
+  <!-- Topbar -->
+  <header class="sticky top-0 z-30 backdrop-blur bg-white/80 border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center gap-4">
+      <div class="flex items-center gap-2 font-bold text-slate-900">
+        <span class="inline-grid place-items-center w-8 h-8 rounded-lg bg-indigo-600 text-white text-sm">AL</span>
+        <span>Aleevia · Banco de Dados</span>
+      </div>
+      <div class="flex-1"></div>
+      <input v-model="busca" type="search" placeholder="Buscar tabela, coluna, conceito…"
+             class="hidden md:block w-72 px-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+      <button @click="tecnico = !tecnico"
+              class="px-3 py-1.5 rounded-lg text-sm font-medium border transition"
+              :class="tecnico ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'">
+        {{ tecnico ? '🛠️ Modo técnico' : '🙂 Modo simples' }}
+      </button>
+    </div>
+  </header>
+
+  <div class="max-w-7xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-[230px_1fr] gap-8 py-8">
+
+    <!-- Sidebar -->
+    <aside class="hidden lg:block">
+      <nav class="sticky top-24 text-sm space-y-1">
+        <a v-for="s in secoes" :key="s.id" :href="'#'+s.id"
+           class="block px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+          {{ s.icone }} {{ s.titulo }}
+        </a>
+        <div class="pt-3 mt-3 border-t border-slate-200 text-xs text-slate-400 px-3">
+          {{ totalTabelas }} tabelas · {{ dominios.length }} domínios
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Main -->
+    <main class="min-w-0 space-y-16">
+
+      <!-- HERO -->
+      <section id="inicio" class="scroll-mt-24">
+        <p class="text-indigo-600 font-semibold text-sm mb-2">DOCUMENTAÇÃO VIVA</p>
+        <h1 class="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">O banco de dados da Aleevia, explicado</h1>
+        <p class="mt-4 text-lg text-slate-600 max-w-3xl">
+          Um mapa completo de <strong>como os dados se organizam</strong>, <strong>onde tudo se conecta</strong>,
+          <strong>quais são os desafios</strong> e <strong>o que dá pra melhorar pensando em escala</strong>.
+          Use o botão <em>Modo técnico / Modo simples</em> no topo para ajustar a profundidade da explicação.
+        </p>
+        <div class="mt-6 grid sm:grid-cols-3 gap-4">
+          <div class="rounded-xl border border-slate-200 bg-white p-4">
+            <div class="text-2xl font-bold text-slate-900">{{ totalTabelas }}</div>
+            <div class="text-sm text-slate-500">tabelas mapeadas</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-4">
+            <div class="text-2xl font-bold text-slate-900">PostgreSQL</div>
+            <div class="text-sm text-slate-500">Laravel · multi-tenant por clínica</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-white p-4">
+            <div class="text-2xl font-bold text-slate-900">{{ desafios.length }}</div>
+            <div class="text-sm text-slate-500">desafios catalogados</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMO LER -->
+      <section id="como-ler" class="scroll-mt-24 rounded-2xl border border-amber-200 bg-amber-50 p-6">
+        <h2 class="text-lg font-bold text-amber-900">Como ler este documento</h2>
+        <div class="mt-3 grid md:grid-cols-2 gap-4 text-sm text-amber-900/90">
+          <div class="flex gap-3"><span>🙂</span><p><strong>Modo simples:</strong> explica cada parte com analogias do dia a dia de uma clínica. Bom para entender o "porquê".</p></div>
+          <div class="flex gap-3"><span>🛠️</span><p><strong>Modo técnico:</strong> revela colunas-chave, chaves estrangeiras, índices e armadilhas de performance. Bom para o "como".</p></div>
+        </div>
+      </section>
+
+      <!-- VISAO GERAL -->
+      <section id="visao-geral" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-3">Visão geral: o que o sistema faz</h2>
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 space-y-3 text-slate-700">
+          <p>A Aleevia é um sistema <strong>multi-clínica</strong> (cada clínica é um "espaço" isolado) que cobre toda a jornada:
+            cadastrar <strong>profissionais e pacientes</strong>, organizar <strong>agendas e atendimentos</strong>,
+            <strong>integrar com sistemas externos</strong> (Feegow, ProDoctor, iClin) e, por fim,
+            o módulo mais complexo: o <strong>financeiro / conciliação TISS</strong> — comparar o que a clínica
+            faturou com o que as operadoras de saúde realmente pagaram, e entender as <strong>glosas</strong> (o que foi negado).</p>
+          <p v-if="tecnico" class="text-sm bg-slate-50 border border-slate-200 rounded-lg p-3 font-mono text-slate-600">
+            Stack: PostgreSQL 18 · Laravel 12 (DDD) · fila Redis · storage S3/MinIO · parsing de PDF via Gemini.
+            Isolamento de tenant pela coluna <code>office_id</code> presente em quase toda tabela operacional.
+          </p>
+          <div class="grid sm:grid-cols-2 gap-3 pt-2">
+            <div v-for="b in pilares" :key="b.t" class="flex gap-3 rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <span class="text-xl">{{ b.i }}</span>
+              <div><div class="font-semibold text-slate-800 text-sm">{{ b.t }}</div><div class="text-sm text-slate-500">{{ b.d }}</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ESPINHA DORSAL -->
+      <section id="espinha" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-3">A espinha dorsal: clínica + multi-tenant</h2>
+        <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-6">
+          <p class="text-slate-700"><span class="font-semibold">Em miúdos:</span> quase tudo no sistema "pertence a uma clínica".
+            A tabela <code class="text-indigo-700">offices</code> é o centro de gravidade — pacientes, agendas, atendimentos,
+            lotes financeiros e integrações sempre carregam um <code class="text-indigo-700">office_id</code> apontando para ela.
+            Já <code class="text-indigo-700">users</code> (pessoas que logam) são globais; o vínculo com a clínica acontece em tabelas-ponte.</p>
+          <p v-if="tecnico" class="mt-3 text-sm font-mono bg-white border border-indigo-200 rounded-lg p-3 text-slate-600">
+            users (global) → office_professional / office_patients / managers → offices (tenant)<br>
+            Multi-tenancy = filtro <code>WHERE office_id = ?</code> em praticamente toda query. Não há schema-per-tenant.
+          </p>
+        </div>
+      </section>
+
+      <!-- DOMINIOS -->
+      <section id="dominios" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-1">Os domínios do banco</h2>
+        <p class="text-slate-500 mb-5 text-sm">Clique para expandir. O domínio financeiro está detalhado mais abaixo, na seção do fluxo.</p>
+
+        <div class="space-y-4">
+          <div v-for="d in dominiosFiltrados" :key="d.id" class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+            <button @click="toggle(d.id)" class="w-full flex items-center gap-3 p-5 text-left hover:bg-slate-50">
+              <span class="text-2xl">{{ d.icone }}</span>
+              <span class="flex-1">
+                <span class="font-bold text-slate-900">{{ d.nome }}</span>
+                <span class="block text-sm text-slate-500">{{ d.resumo }}</span>
+              </span>
+              <span class="text-xs font-medium text-slate-400">{{ d.tabelas.length }} tabelas</span>
+              <span class="text-slate-400 transition" :class="aberto[d.id] ? 'rotate-90' : ''">›</span>
+            </button>
+
+            <div v-show="aberto[d.id] || busca" class="border-t border-slate-100 p-5 space-y-4 bg-slate-50/40">
+              <p class="text-slate-600 text-sm"><span class="font-semibold text-slate-700">Em miúdos:</span> {{ d.leigo }}</p>
+
+              <div class="grid gap-3">
+                <div v-for="t in d.tabelas" :key="t.nome" class="rounded-xl border border-slate-200 bg-white p-4">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <code class="text-sm font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">{{ t.nome }}</code>
+                    <span v-if="t.tenant" class="text-[10px] font-semibold uppercase tracking-wide text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">multi-tenant</span>
+                    <span v-if="t.soft" class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">soft-delete</span>
+                    <span v-if="t.quente" class="text-[10px] font-semibold uppercase tracking-wide text-orange-600 bg-orange-50 px-1.5 py-0.5 rounded">🔥 tabela quente</span>
+                  </div>
+                  <p class="mt-2 text-sm text-slate-600">{{ t.papel }}</p>
+
+                  <div v-if="tecnico" class="mt-3 space-y-2 text-xs">
+                    <div v-if="t.colunas">
+                      <span class="font-semibold text-slate-500 uppercase tracking-wide">Colunas-chave</span>
+                      <div class="mt-1 flex flex-wrap gap-1">
+                        <code v-for="c in t.colunas" :key="c" class="bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">{{ c }}</code>
+                      </div>
+                    </div>
+                    <div v-if="t.conexoes && t.conexoes.length">
+                      <span class="font-semibold text-slate-500 uppercase tracking-wide">Conexões (FKs)</span>
+                      <ul class="mt-1 space-y-0.5 font-mono text-slate-600">
+                        <li v-for="c in t.conexoes" :key="c">↳ {{ c }}</li>
+                      </ul>
+                    </div>
+                    <p v-if="t.nota" class="text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">⚠️ {{ t.nota }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FLUXO FINANCEIRO -->
+      <section id="financeiro" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-1">❤️ O coração: o fluxo financeiro / conciliação</h2>
+        <p class="text-slate-500 mb-5 text-sm">É aqui que mora a maior complexidade — e os maiores desafios de escala.</p>
+
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+          <p class="text-slate-700"><span class="font-semibold">Em miúdos:</span> a clínica faz um atendimento e <strong>fatura</strong> (envia uma cobrança em arquivo TISS para a operadora). Depois a operadora devolve um <strong>extrato</strong> dizendo quanto vai pagar, quanto liberou e quanto <strong>glosou</strong> (negou). O sistema precisa <strong>casar</strong> "o que cobrei" com "o que recebi", guia por guia, e mostrar onde houve diferença.</p>
+
+          <!-- termos coloridos -->
+          <div class="flex flex-wrap gap-2 text-sm">
+            <span class="px-2.5 py-1 rounded-lg font-semibold text-slate-900 bg-slate-100 border border-slate-300">Faturado = o que cobrei</span>
+            <span class="px-2.5 py-1 rounded-lg font-semibold text-blue-700 bg-blue-50 border border-blue-200">Informado = o que a operadora reconheceu</span>
+            <span class="px-2.5 py-1 rounded-lg font-semibold text-green-700 bg-green-50 border border-green-200">Liberado = o que vai pagar</span>
+            <span class="px-2.5 py-1 rounded-lg font-semibold text-purple-700 bg-purple-50 border border-purple-200">Glosa = o que negou</span>
+          </div>
+
+          <!-- diagrama de fluxo -->
+          <div class="mt-4 grid md:grid-cols-2 gap-4">
+            <div class="rounded-xl border-2 border-slate-300 bg-slate-50 p-4">
+              <div class="text-xs font-bold uppercase text-slate-500 mb-2">1 · Entra o faturamento (XML TISS)</div>
+              <div class="space-y-2">
+                <div class="rounded-lg bg-white border border-slate-200 p-2 text-sm"><code class="font-bold">billing_batches</code> — o lote enviado</div>
+                <div class="ml-4 text-slate-400 text-xs">↓ contém várias</div>
+                <div class="ml-4 rounded-lg bg-white border border-slate-200 p-2 text-sm"><code class="font-bold">billing_guides</code> — cada guia/cobrança</div>
+              </div>
+            </div>
+            <div class="rounded-xl border-2 border-blue-300 bg-blue-50/40 p-4">
+              <div class="text-xs font-bold uppercase text-blue-600 mb-2">2 · Volta o extrato da operadora</div>
+              <div class="space-y-2">
+                <div class="rounded-lg bg-white border border-blue-200 p-2 text-sm"><code class="font-bold">payment_statements</code> — DP (pagamento) e DC (análise); XML, CSV ou PDF (lido por IA)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border-2 border-purple-300 bg-purple-50/40 p-4">
+            <div class="text-xs font-bold uppercase text-purple-600 mb-2">3 · A conciliação casa os dois lados</div>
+            <div class="grid sm:grid-cols-3 gap-2 text-sm">
+              <div class="rounded-lg bg-white border border-purple-200 p-2"><code class="font-bold">payment_reconciliation_batches</code><div class="text-xs text-slate-500 mt-1">o lote conciliado (totais)</div></div>
+              <div class="rounded-lg bg-white border border-purple-200 p-2"><code class="font-bold">payment_reconciliation_guides</code><div class="text-xs text-slate-500 mt-1">guia a guia (liga à <code>billing_guide_id</code>)</div></div>
+              <div class="rounded-lg bg-white border border-purple-200 p-2"><code class="font-bold">payment_reconciliation_guide_items</code><div class="text-xs text-slate-500 mt-1">item a item (glosa granular)</div></div>
+            </div>
+          </div>
+
+          <div v-if="tecnico" class="text-sm bg-slate-900 text-slate-100 rounded-xl p-4 font-mono leading-relaxed">
+            <div class="text-slate-400 mb-1">// chave de casamento entre faturamento e recebimento</div>
+            billing_guides(office_id, guide_number)<br>
+            &nbsp;&nbsp;→ payment_reconciliation_guides(office_id, guide_number, <span class="text-emerald-300">billing_guide_id</span>)<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;→ payment_reconciliation_batches(<span class="text-emerald-300">reconciliation_batch_id</span>)<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ payment_statements (payment_statement_id / analysis_statement_id)<br>
+            <div class="text-slate-400 mt-2">// operadora casa por código ANS, normalizando zeros à esquerda</div>
+            LTRIM(billing.healthcare_operator_ans_code,'0') = LTRIM(recon.operator_ans_registry,'0')
+          </div>
+
+          <p class="text-sm text-slate-600"><span class="font-semibold">A glosa em 3 níveis:</span> o valor glosado é resolvido em cascata — primeiro no <strong>item</strong>, senão na <strong>guia</strong>, senão no <strong>lote</strong>. Isso existe porque cada operadora envia o detalhe num nível diferente.</p>
+        </div>
+      </section>
+
+      <!-- CONEXOES / HUBS -->
+      <section id="conexoes" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-3">Como tudo se conecta</h2>
+        <div class="rounded-2xl border border-slate-200 bg-white p-6">
+          <p class="text-slate-600 text-sm mb-4">Três tabelas concentram a maior parte das conexões (os "hubs"):</p>
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div v-for="h in hubs" :key="h.t" class="rounded-xl border border-slate-200 p-4 bg-slate-50">
+              <code class="font-bold text-slate-900">{{ h.t }}</code>
+              <p class="text-sm text-slate-600 mt-2">{{ h.d }}</p>
+            </div>
+          </div>
+          <pre v-if="tecnico" class="mt-4 text-xs bg-slate-900 text-slate-100 rounded-xl p-4 overflow-x-auto">{{ arvore }}</pre>
+        </div>
+      </section>
+
+      <!-- DESAFIOS -->
+      <section id="desafios" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-3">Desafios atuais</h2>
+        <div class="grid gap-4">
+          <div v-for="x in desafios" :key="x.titulo" class="rounded-2xl border bg-white p-5"
+               :class="{'border-red-200':x.sev==='Alto','border-amber-200':x.sev==='Médio','border-slate-200':x.sev==='Baixo'}">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full"
+                    :class="{'bg-red-100 text-red-700':x.sev==='Alto','bg-amber-100 text-amber-700':x.sev==='Médio','bg-slate-100 text-slate-600':x.sev==='Baixo'}">{{ x.sev }}</span>
+              <h3 class="font-bold text-slate-900">{{ x.titulo }}</h3>
+            </div>
+            <p class="mt-2 text-slate-600 text-sm"><span class="font-semibold">Em miúdos:</span> {{ x.leigo }}</p>
+            <div v-if="tecnico" class="mt-2 text-sm text-slate-600 space-y-1">
+              <p><span class="font-semibold text-slate-700">Técnico:</span> {{ x.tecnico }}</p>
+              <p v-if="x.onde" class="font-mono text-xs text-slate-500">📍 {{ x.onde }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ESCALA -->
+      <section id="escala" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-1">O que melhorar pensando em escala</h2>
+        <p class="text-slate-500 mb-5 text-sm">Ordenado por melhor retorno sobre esforço.</p>
+        <div class="space-y-3">
+          <div v-for="(m,i) in escala" :key="m.titulo" class="rounded-2xl border border-slate-200 bg-white p-5 flex gap-4">
+            <div class="shrink-0 w-9 h-9 grid place-items-center rounded-full bg-indigo-600 text-white font-bold">{{ i+1 }}</div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-bold text-slate-900">{{ m.titulo }}</h3>
+                <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">{{ m.esforco }}</span>
+              </div>
+              <p class="mt-1 text-sm text-slate-600"><span class="font-semibold">Em miúdos:</span> {{ m.leigo }}</p>
+              <p v-if="tecnico" class="mt-1 text-sm text-slate-600"><span class="font-semibold text-slate-700">Como:</span> {{ m.tecnico }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GLOSSARIO -->
+      <section id="glossario" class="scroll-mt-24">
+        <h2 class="text-2xl font-bold text-slate-900 mb-3">Glossário</h2>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div v-for="g in glossario" :key="g.t" class="rounded-xl border border-slate-200 bg-white p-4">
+            <div class="font-semibold text-slate-900">{{ g.t }}</div>
+            <p class="text-sm text-slate-600 mt-1">{{ g.d }}</p>
+          </div>
+        </div>
+      </section>
+
+      <footer class="pt-8 border-t border-slate-200 text-sm text-slate-400">
+        Documento gerado a partir das migrations e models do back-aleevia. É um retrato do schema —
+        ao evoluir o banco, atualize aqui. Abra em qualquer navegador; precisa de internet para carregar Vue e Tailwind (CDN).
+      </footer>
+    </main>
+  </div>
+</div>
+
+<script>
+const { createApp } = Vue;
+createApp({
+  data() {
+    return {
+      tecnico: false,
+      busca: '',
+      aberto: {},
+      secoes: [
+        { id:'visao-geral', icone:'🧭', titulo:'Visão geral' },
+        { id:'espinha', icone:'🧩', titulo:'Multi-tenant' },
+        { id:'dominios', icone:'🗂️', titulo:'Domínios' },
+        { id:'financeiro', icone:'❤️', titulo:'Fluxo financeiro' },
+        { id:'conexoes', icone:'🔗', titulo:'Conexões' },
+        { id:'desafios', icone:'⚠️', titulo:'Desafios' },
+        { id:'escala', icone:'📈', titulo:'Escala' },
+        { id:'glossario', icone:'📖', titulo:'Glossário' },
+      ],
+      pilares: [
+        { i:'👥', t:'Identidade & acesso', d:'Quem entra e o que pode fazer (perfis, permissões, tokens).' },
+        { i:'🏥', t:'Clínicas & pessoas', d:'Espaços, profissionais e pacientes — e seus vínculos.' },
+        { i:'📅', t:'Agenda & atendimento', d:'Agendas, horários e os agendamentos do dia a dia.' },
+        { i:'🔌', t:'Integrações', d:'Sincronização com Feegow, ProDoctor, iClin.' },
+        { i:'💰', t:'Financeiro / TISS', d:'Faturamento, recebimento, conciliação e glosas.' },
+        { i:'🧾', t:'Catálogos', d:'TUSS, operadoras e planos de saúde de referência.' },
+      ],
+      hubs: [
+        { t:'offices', d:'A clínica. Quase toda tabela operacional aponta para ela via office_id. É a raiz do multi-tenant.' },
+        { t:'users', d:'Toda pessoa que loga. Vira profissional, gestor ou dono de clínica por tabelas-ponte.' },
+        { t:'appointments', d:'O atendimento. Cruza agenda + profissional + paciente + procedimento + convênio + integração.' },
+      ],
+      arvore:
+`offices (tenant)
+ ├─ schedules ─ working_hours / schedule_procedure
+ ├─ office_procedures ─ tuss_procedures
+ ├─ appointments ─ professional / patient / procedure / plan / integration
+ ├─ office_integrations ─ integrations / schedule_integrations / integration_logs
+ ├─ office_patients ─ patients / healthcare_operators / healthcare_plans
+ └─ FINANCEIRO
+     billing_batches ─ billing_guides
+                          └─ payment_reconciliation_guides ─ items
+     payment_statements ─ payment_reconciliation_batches`,
+      dominios: [
+        {
+          id:'acesso', icone:'👥', nome:'Identidade & Acesso',
+          resumo:'Login, perfis, permissões e tokens de API.',
+          leigo:'É a portaria do sistema: quem é a pessoa, como ela prova que é ela (senha/token) e o que tem permissão de fazer.',
+          tabelas:[
+            { nome:'users', tenant:false, soft:true, papel:'Toda pessoa que acessa o sistema (raiz da identidade).', colunas:['id','cpf (unique)','email (unique)','password','status'], conexoes:[] },
+            { nome:'managers', soft:true, papel:'Perfil de gestor/staff ligado a um usuário.', colunas:['id','user_id','email'], conexoes:['managers.user_id → users.id'] },
+            { nome:'roles / permissions (Spatie)', papel:'Controle de acesso por papéis (ADMIN, FINANCEIRO, etc.).', colunas:['name','guard_name'], conexoes:['model_has_roles / model_has_permissions (morph) → users'] },
+            { nome:'personal_access_tokens', papel:'Tokens de API (Sanctum) para clientes autenticados.', colunas:['token (unique)','abilities','expires_at'], conexoes:['tokenable (morph) → users'] },
+            { nome:'api_tokens', tenant:true, papel:'Tokens customizados (WhatsApp IA, integradores).', colunas:['token','type','office_id'], conexoes:['api_tokens.office_id → offices.id'] },
+            { nome:'password_reset_tokens', papel:'Tokens temporários para redefinir senha.', colunas:['email (PK)','token'], conexoes:[] },
+          ]
+        },
+        {
+          id:'clinicas', icone:'🏥', nome:'Clínicas / Espaços',
+          resumo:'A clínica (tenant) e seus endereços e vínculos.',
+          leigo:'Cada clínica é um "mundo" separado. Os dados de uma clínica não se misturam com os de outra — isso é o multi-tenant.',
+          tabelas:[
+            { nome:'offices', tenant:true, soft:true, papel:'A clínica em si — raiz do multi-tenant.', colunas:['id','owner_id','cnpj (unique)','status','working_hours (json)'], conexoes:['offices.owner_id → users.id'] },
+            { nome:'office_professional', tenant:true, papel:'Liga um profissional a uma clínica (N:N).', colunas:['office_id','professional_user_id','status'], conexoes:['office_id → offices.id','professional_user_id → users.id'] },
+            { nome:'addresses', soft:true, papel:'Endereços polimórficos (de clínica ou usuário).', colunas:['source_id','source','location (json)'], conexoes:['(source_id, source) → offices/users'] },
+          ]
+        },
+        {
+          id:'pessoas', icone:'🧑‍⚕️', nome:'Pessoas',
+          resumo:'Profissionais e pacientes.',
+          leigo:'Profissional e paciente existem "globalmente", mas o vínculo com cada clínica é guardado à parte (o mesmo paciente pode frequentar duas clínicas).',
+          tabelas:[
+            { nome:'professionals', soft:true, papel:'Perfil de profissional de saúde ligado a um usuário.', colunas:['user_id','profession_id','email (unique)'], conexoes:['professionals.user_id → users.id','professionals.profession_id → professions.id'] },
+            { nome:'professional_registrations', soft:true, papel:'Registros de conselho (CRM, COREN) por estado.', colunas:['professional_id','registration_type','registration_number','state'], conexoes:['professional_id → professionals.id'] },
+            { nome:'professional_specialty', papel:'Especialidades do profissional (N:N).', colunas:['professional_id','specialty_id'], conexoes:['→ professionals.id','→ specialties.id'] },
+            { nome:'patients', soft:true, papel:'Dados base do paciente (sem login).', colunas:['id','cpf (unique)','name','status'], conexoes:[] },
+            { nome:'office_patients', tenant:true, papel:'Paciente no contexto de uma clínica (com convênio, contato, endereço).', colunas:['office_id','patient_id','healthcare_operator_id','healthcare_plan_id','address_id'], conexoes:['office_id → offices.id','patient_id → patients.id','healthcare_operator_id → healthcare_operators.id','healthcare_plan_id → healthcare_plans.id'] },
+          ]
+        },
+        {
+          id:'agenda', icone:'📅', nome:'Agenda & Atendimento',
+          resumo:'Agendas, horários, procedimentos e os agendamentos.',
+          leigo:'Onde a clínica organiza quem atende, quando e qual procedimento — e registra cada consulta marcada.',
+          tabelas:[
+            { nome:'schedules', tenant:true, soft:true, papel:'Uma agenda/calendário (ex.: agenda do Dr. João).', colunas:['office_id','professional_user_id','status','overlap_limit'], conexoes:['office_id → offices.id','professional_user_id → users.id'] },
+            { nome:'working_hours', soft:true, papel:'Horários de funcionamento de uma agenda por dia da semana.', colunas:['schedule_id','day_of_week','start_time','end_time'], conexoes:['schedule_id → schedules.id'] },
+            { nome:'office_procedures', tenant:true, soft:true, papel:'Procedimentos/consultas oferecidos pela clínica.', colunas:['office_id','tuss_procedure_code','price','duration'], conexoes:['office_id → offices.id','tuss_procedure_code → tuss_procedures.code'] },
+            { nome:'schedule_procedure', papel:'Quais procedimentos uma agenda oferece (N:N).', colunas:['schedule_id','office_procedure_id'], conexoes:['→ schedules.id','→ office_procedures.id'] },
+            { nome:'appointments', tenant:true, soft:true, quente:true, papel:'O agendamento em si — cruza tudo: agenda, profissional, paciente, procedimento, convênio e integração.', colunas:['schedule_id','professional_user_id','patient_id','office_procedure_id','start_date','status','external_id (unique)'], conexoes:['schedule_id → schedules.id','professional_user_id → users.id','patient_id → patients.id','office_procedure_id → office_procedures.id','office_integration_id → office_integrations.id','healthcare_plan_id → healthcare_plans.id'] },
+          ]
+        },
+        {
+          id:'integracoes', icone:'🔌', nome:'Integrações',
+          resumo:'Conexão e sincronização com sistemas externos.',
+          leigo:'Permite que a Aleevia "converse" com sistemas que a clínica já usa (Feegow, ProDoctor, iClin), trazendo agendas e pacientes automaticamente.',
+          tabelas:[
+            { nome:'integrations', soft:true, papel:'Catálogo de sistemas externos suportados.', colunas:['name (unique)','slug (unique)','config_schema (json)'], conexoes:[] },
+            { nome:'office_integrations', tenant:true, soft:true, papel:'A integração configurada numa clínica (credenciais, mapeamento de operadoras).', colunas:['office_id','integration_id','config (json)','healthcare_operators_map (json)','last_sync_at'], conexoes:['office_id → offices.id','integration_id → integrations.id'] },
+            { nome:'schedule_integrations', soft:true, papel:'Liga uma agenda interna a agenda(s) externa(s).', colunas:['office_integration_id','schedule_id','synced_agenda_keys (json)'], conexoes:['office_integration_id → office_integrations.id','schedule_id → schedules.id'] },
+            { nome:'integration_logs', soft:true, quente:true, papel:'Log detalhado de cada operação de sincronização (debug/monitoramento).', colunas:['integration_type','level','type','context (json)','occurred_at'], conexoes:['(office_integration_id — sem FK rígida, para evitar locks)'] },
+          ]
+        },
+        {
+          id:'catalogos', icone:'🧾', nome:'Catálogos de referência',
+          resumo:'TUSS, operadoras e planos de saúde.',
+          leigo:'Listas-padrão que o sistema usa de apoio: a tabela nacional de procedimentos (TUSS), as operadoras (Unimed, Bradesco…) e seus planos.',
+          tabelas:[
+            { nome:'tuss_procedures', papel:'Catálogo nacional de procedimentos de saúde.', colunas:['code (PK)','name'], conexoes:[] },
+            { nome:'healthcare_operators', soft:true, papel:'Operadoras de saúde (convênios). Casa por código ANS no financeiro.', colunas:['register_number (ANS, unique)','cnpj','trade_name'], conexoes:[] },
+            { nome:'healthcare_plans', soft:true, papel:'Planos específicos de uma operadora.', colunas:['healthcare_operator_id','plan_code (unique)','is_active'], conexoes:['healthcare_operator_id → healthcare_operators.id'] },
+            { nome:'office_healthcare_operators', tenant:true, soft:true, papel:'Operadoras credenciadas pela clínica.', colunas:['office_id','health_care_operator_id'], conexoes:['→ offices.id','→ healthcare_operators.id'] },
+            { nome:'office_procedure_health_care_operator_prices', papel:'Preço de um procedimento específico por operadora.', colunas:['office_procedure_id','health_care_operator_id','price'], conexoes:['→ office_procedures.id','→ healthcare_operators.id'] },
+          ]
+        },
+        {
+          id:'fin', icone:'💰', nome:'Financeiro / Conciliação',
+          resumo:'Faturamento, extratos, conciliação, guias, itens e glosas.',
+          leigo:'O módulo mais pesado: compara o que a clínica cobrou das operadoras com o que elas pagaram, guia por guia, e explica as glosas. Veja o passo a passo na seção “Fluxo financeiro”.',
+          tabelas:[
+            { nome:'billing_batches', tenant:true, soft:true, papel:'Lote de faturamento (arquivo TISS XML) enviado à operadora.', colunas:['office_id','healthcare_operator_ans_code','xml_hash','status','total_value_cents'], conexoes:['office_id → offices.id','healthcare_operator_id → healthcare_operators.id','created_by → users.id'] },
+            { nome:'billing_guides', tenant:true, quente:true, papel:'Cada guia/cobrança dentro de um lote de faturamento.', colunas:['billing_batch_id','office_id','guide_number','billed_value_cents','received_value_cents','status'], conexoes:['billing_batch_id → billing_batches.id','office_id → offices.id'] },
+            { nome:'payment_statements', tenant:true, papel:'Extrato da operadora (DP=pagamento, DC=análise). XML, CSV ou PDF lido por IA.', colunas:['office_id','document_type','operator_ans_registry','file_hash','extraction_confidence'], conexoes:['office_id → offices.id'], nota:'operator_ans_registry é muito filtrado e NÃO tem índice próprio.' },
+            { nome:'payment_reconciliation_batches', tenant:true, papel:'Lote conciliado: junta faturamento e extratos e guarda os totais (informado/liberado/glosado).', colunas:['office_id','payment_statement_id','analysis_statement_id','operator_ans_registry','informed_value_cents','released_value_cents','gloss_value_cents'], conexoes:['office_id → offices.id','payment_statement_id → payment_statements.id','analysis_statement_id → payment_statements.id'], nota:'operator_ans_registry sem índice individual; DP e DC foram separados recentemente.' },
+            { nome:'payment_reconciliation_guides', tenant:true, quente:true, papel:'A linha que casa uma guia faturada com seu pagamento — guarda a glosa por guia.', colunas:['office_id','reconciliation_batch_id','billing_guide_id','guide_number','released_value_cents','gloss_value_cents'], conexoes:['reconciliation_batch_id → payment_reconciliation_batches.id','billing_guide_id → billing_guides.id (chave da ligação)'] },
+            { nome:'payment_reconciliation_guide_items', papel:'Detalhe item a item dentro da guia — glosa granular.', colunas:['reconciliation_guide_id','sequence','gloss_value_cents','gloss_code'], conexoes:['reconciliation_guide_id → payment_reconciliation_guides.id'] },
+            { nome:'tiss_gloss_reasons', papel:'Dicionário de códigos de glosa (TISS 38) para traduzir o motivo.', colunas:['code (unique)','description'], conexoes:[] },
+          ]
+        },
+        {
+          id:'carteira', icone:'🪙', nome:'Carteira & Transações',
+          resumo:'Saldo e movimentações do profissional.',
+          leigo:'Controla quanto cada profissional tem a receber dentro do sistema, com histórico de créditos e débitos.',
+          tabelas:[
+            { nome:'professional_wallets', soft:true, papel:'Saldo consolidado do profissional.', colunas:['professional_user_id (unique)','balance_cents'], conexoes:['professional_user_id → users.id'] },
+            { nome:'professional_transactions', soft:true, quente:true, papel:'Histórico de créditos/débitos.', colunas:['professional_user_id','appointment_id','type','amount_cents','status'], conexoes:['professional_user_id → users.id','appointment_id → appointments.id'] },
+            { nome:'transaction_references', papel:'Rastreia a origem de cada transação (consulta, bônus, ajuste…).', colunas:['transaction_id','reference_type','reference_id'], conexoes:['transaction_id → professional_transactions.id'] },
+          ]
+        },
+        {
+          id:'sistema', icone:'⚙️', nome:'Auditoria, IA & Infraestrutura',
+          resumo:'Auditoria, e-mails, chat Livia, filas e cache.',
+          leigo:'A "sala de máquinas": registra o que mudou e quem mudou, guarda a fila de tarefas em segundo plano e o histórico do assistente Livia.',
+          tabelas:[
+            { nome:'audits', papel:'Registra mudanças em qualquer entidade (quem, o quê, quando).', colunas:['user (morph)','auditable (morph)','event','old/new_values'], conexoes:['auditable (morph) → qualquer tabela'] },
+            { nome:'email_messages', papel:'Log de e-mails enviados e seus status.', colunas:['to_email','status','sent_at'], conexoes:[] },
+            { nome:'livia_chat_sessions / messages', tenant:true, soft:true, papel:'Sessões e mensagens do assistente de IA (Livia), usando Gemini.', colunas:['office_id','user_id','role','content'], conexoes:['office_id → offices.id','user_id → users.id','session_id → livia_chat_sessions.id'] },
+            { nome:'jobs / job_batches / failed_jobs', quente:true, papel:'Fila de tarefas em segundo plano (parsing de extratos, sincronizações).', colunas:['queue','payload','attempts'], conexoes:[] },
+            { nome:'cache / cache_locks', papel:'Cache e travas distribuídas em banco.', colunas:['key (PK)','value','expiration'], conexoes:[] },
+          ]
+        },
+      ],
+      desafios: [
+        { titulo:'Casamento de operadora por ANS com LTRIM', sev:'Médio',
+          leigo:'O código da operadora às vezes vem com zeros na frente (00123) e às vezes sem (123). O sistema "apara" os zeros na hora de comparar — funciona, mas é frágil e impede usar índice.',
+          tecnico:'LTRIM(...,"0") nos dois lados das comparações de operator_ans_registry / healthcare_operator_ans_code impede uso de índice (função sobre coluna) e não há normalização centralizada no domínio.',
+          onde:'EloquentPaymentReconciliationBatchRepository.php e EloquentPaymentReconciliationGuideItemRepository.php' },
+        { titulo:'Falta de índices em colunas muito filtradas', sev:'Alto',
+          leigo:'Algumas buscas frequentes (por operadora, por exemplo) varrem a tabela inteira porque falta um "atalho" (índice).',
+          tecnico:'payment_statements.operator_ans_registry e payment_reconciliation_batches.operator_ans_registry não têm índice individual. Combinado com o LTRIM, vira full scan em escala.',
+          onde:'migrations dessas tabelas' },
+        { titulo:'Resumos com subqueries correlacionadas', sev:'Alto',
+          leigo:'Os totais (faturado/liberado/glosado) são calculados na hora com somas pesadas que olham várias tabelas ao mesmo tempo. Com muitos dados, isso fica lento.',
+          tecnico:'glossAnalysisForOffice / getSummaryByOffice usam SUM(CASE...) + subqueries correlacionadas por lote e joins múltiplos (statements, guias, itens), recomputados a cada request.',
+          onde:'EloquentPaymentReconciliation*Repository.php (métodos de summary/gloss)' },
+        { titulo:'Lógica de glosa em 3 níveis replicada', sev:'Médio',
+          leigo:'A regra de "onde está o valor glosado" (item → guia → lote) está copiada em vários lugares, o que aumenta o risco de inconsistência.',
+          tecnico:'O CASE de effectiveGloss aparece em listGlossItems, glossAnalysisForOffice e getSummaryByOffice. Deveria ser uma expressão/coluna única reutilizável.',
+          onde:'EloquentPaymentReconciliationGuideItemRepository.php' },
+        { titulo:'Timestamps sem fuso horário', sev:'Baixo',
+          leigo:'As datas são gravadas em UTC sem dizer o fuso. Já corrigimos a exibição no front, mas o contrato da API ainda é implícito.',
+          tecnico:'timestamps serializados como "Y-m-d H:i:s" naïve (UTC). O front assume UTC e converte; o ideal seria a API emitir ISO-8601 com timezone.',
+          onde:'Models Eloquent / serialização' },
+        { titulo:'Tabelas quentes sem política de retenção', sev:'Médio',
+          leigo:'Tabelas que crescem muito rápido (logs de integração, jobs, agendamentos) não têm limpeza/arquivamento — vão inchar com o tempo.',
+          tecnico:'integration_logs, jobs, audits e appointments crescem sem particionamento nem expurgo programado.',
+          onde:'integration_logs / jobs / audits / appointments' },
+      ],
+      escala: [
+        { titulo:'Adicionar os índices que faltam', esforco:'baixo esforço',
+          leigo:'Criar os "atalhos" de busca que faltam para as consultas mais comuns ficarem instantâneas.',
+          tecnico:'Índices em payment_statements(operator_ans_registry) e payment_reconciliation_batches(operator_ans_registry); avaliar índices funcionais para o LTRIM ou armazenar o ANS já normalizado.' },
+        { titulo:'Normalizar o código ANS na escrita', esforco:'médio esforço',
+          leigo:'Guardar o código da operadora sempre no mesmo formato (sem zeros à esquerda) na hora de salvar, em vez de "consertar" toda vez que lê.',
+          tecnico:'Coluna ans_normalized (gerada/preenchida na ingestão) + índice; remove o LTRIM das queries e torna os joins indexáveis.' },
+        { titulo:'Materializar os resumos financeiros', esforco:'médio/alto esforço',
+          leigo:'Em vez de recalcular os totais toda vez que a tela abre, guardar o resultado pronto e atualizar quando entra dado novo.',
+          tecnico:'Tabelas de agregação (ou materialized views) para summary por office/operadora/período, atualizadas via job na ingestão; telas leem o agregado.' },
+        { titulo:'Centralizar a regra de glosa', esforco:'baixo/médio esforço',
+          leigo:'Ter um único lugar que define "onde está o valor glosado", em vez de copiar a regra.',
+          tecnico:'Extrair o CASE de effectiveGloss para uma view/coluna calculada ou um query-object compartilhado entre os repositórios.' },
+        { titulo:'Retenção e particionamento das tabelas quentes', esforco:'médio esforço',
+          leigo:'Arquivar dados antigos de logs e tarefas para as tabelas não incharem e tudo continuar rápido.',
+          tecnico:'Particionar integration_logs/audits por mês; expurgo de jobs/failed_jobs; considerar partição de appointments por office_id ou data.' },
+        { titulo:'Réplica de leitura para relatórios', esforco:'médio esforço',
+          leigo:'Separar as consultas pesadas de relatório do banco principal, para não atrapalhar o uso do dia a dia.',
+          tecnico:'Read replica do Postgres; rotear summary/insights e exports para a réplica, mantendo escrita no primário.' },
+        { titulo:'Contrato de data/hora explícito na API', esforco:'baixo esforço',
+          leigo:'Fazer a API dizer claramente o fuso de cada data, para nunca mais haver confusão de horário.',
+          tecnico:'Serializar timestamps em ISO-8601 com timezone (Z); o front já está preparado para respeitar.' },
+      ],
+      glossario: [
+        { t:'TISS', d:'Padrão da ANS para troca de informações em saúde suplementar (os arquivos XML de faturamento e extrato seguem esse padrão).' },
+        { t:'Glosa', d:'Quando a operadora nega (total ou parcialmente) o pagamento de uma cobrança. No sistema, é sempre exibida em roxo.' },
+        { t:'Código ANS', d:'Número que identifica cada operadora de saúde no registro da ANS. É a chave para casar faturamento e recebimento.' },
+        { t:'DP / DC', d:'Demonstrativo de Pagamento (quanto pagou) e Demonstrativo de Análise de Conta (o que aprovou/glosou). São tipos de payment_statements.' },
+        { t:'Conciliação', d:'O processo de casar "o que cobrei" (faturamento) com "o que recebi" (extrato), guia por guia.' },
+        { t:'Guia', d:'O documento de uma cobrança individual dentro de um lote (um atendimento/procedimento faturado).' },
+        { t:'Multi-tenant', d:'Arquitetura em que vários clientes (clínicas) usam o mesmo sistema/banco, mas com os dados isolados por office_id.' },
+        { t:'*_cents', d:'Valores monetários são guardados em centavos (inteiros) para evitar erros de arredondamento de ponto flutuante.' },
+        { t:'Soft delete', d:'"Apagar" sem remover de verdade — marca a linha como excluída (deleted_at), permitindo recuperação e auditoria.' },
+        { t:'Tabela quente', d:'Tabela com muita leitura/escrita (ex.: appointments, logs). São as primeiras a sentir problemas de escala.' },
+      ],
+    };
+  },
+  computed: {
+    totalTabelas() { return this.dominios.reduce((a,d)=>a+d.tabelas.length,0); },
+    dominiosFiltrados() {
+      const q = this.busca.trim().toLowerCase();
+      if (!q) return this.dominios;
+      return this.dominios.map(d => {
+        const tabelas = d.tabelas.filter(t =>
+          (t.nome+' '+t.papel+' '+(t.colunas||[]).join(' ')+' '+(t.conexoes||[]).join(' ')).toLowerCase().includes(q));
+        const match = (d.nome+' '+d.resumo+' '+d.leigo).toLowerCase().includes(q);
+        return (match || tabelas.length) ? { ...d, tabelas: tabelas.length ? tabelas : d.tabelas } : null;
+      }).filter(Boolean);
+    }
+  },
+  methods: { toggle(id) { this.aberto[id] = !this.aberto[id]; } }
+}).mount('#app');
+</script>
+</body>
+</html>
